@@ -17,6 +17,39 @@ fi
 
 mkdir -p ~/logs
 
+# Once the log passes LOG_MAX_KB, move it aside as builder-<UTC stamp>.log
+# and gzip it, then delete compressed logs not written to in LOG_KEEP_DAYS.
+# gzip keeps the original's mtime, so the age counted is that of the last
+# line logged, not of the rotation.
+#
+# launchd runs this with zsh, not sh: nothing here may rely on word splitting
+# or on a glob that can match nothing.
+LOG_MAX_KB=${LOG_MAX_KB:-20480}
+LOG_KEEP_DAYS=${LOG_KEEP_DAYS:-90}
+
+rotate_log() {
+    rotate_log_file=$1
+    rotate_log_base=${rotate_log_file%.log}
+
+    if [ -f "$rotate_log_file" ] \
+       && [ "$(wc -c < "$rotate_log_file" | tr -d ' ')" -gt $((LOG_MAX_KB * 1024)) ]; then
+        rotate_log_old=$rotate_log_base-$(date +%Y%m%d-%H%M%S).log
+
+        mv "$rotate_log_file" "$rotate_log_old"
+
+        # Uncompressed is still a rotation, so a gzip failure is not fatal.
+        gzip "$rotate_log_old" && rotate_log_old=$rotate_log_old.gz || :
+
+        echo "INFO: Rotated previous log to $rotate_log_old." >> "$rotate_log_file"
+    fi
+
+    find "$(dirname "$rotate_log_file")" -type f \
+        -name "$(basename "$rotate_log_base")-*.log.gz" \
+        -mtime +"$LOG_KEEP_DAYS" -exec rm -f {} + || :
+}
+
+rotate_log ~/logs/builder.log
+
 case "$1" in
     *f*)
         force=1
