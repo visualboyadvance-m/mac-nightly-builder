@@ -9,6 +9,8 @@ export TZ=UTC
 export BUILDER_CHECKOUT=$HOME/source/repos/mac-builder-visualboyadvance-m
 export CHECKOUT=$HOME/source/repos/nightly-visualboyadvance-m
 export BUILD_ROOT_SUFFIX=-nightly
+# Makes the online updater check the nightly server instead of appcast.xml.
+export PROJECT_ARGS="-DNIGHTLY_BUILD=TRUE"
 
 arch=$(uname -m)
 if [ "$arch" = arm64 ]; then
